@@ -1,0 +1,209 @@
+<script>
+  // ---- nav ----
+  document.querySelectorAll('.nav-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.nav-btn').forEach(function (b) { b.classList.remove('active'); });
+      document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('active'); });
+      btn.classList.add('active');
+      document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+    });
+  });
+
+  google.script.run
+    .withSuccessHandler(function (configured) {
+      document.getElementById('apiKeyBanner').style.display = configured ? 'none' : 'block';
+    })
+    .apiKeyConfigured();
+
+  // ---- helpers ----
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function setStatus(id, text, isError) {
+    var el = document.getElementById(id);
+    el.textContent = text || '';
+    el.className = 'status' + (isError ? ' error' : '');
+  }
+
+  function runFeature(config) {
+    var btn = document.getElementById(config.buttonId);
+    btn.disabled = true;
+    setStatus(config.statusId, config.busyText || 'Working…');
+    document.getElementById(config.resultId).innerHTML = '';
+    google.script.run
+      .withSuccessHandler(function (result) {
+        btn.disabled = false;
+        setStatus(config.statusId, '');
+        config.onSuccess(result);
+      })
+      .withFailureHandler(function (err) {
+        btn.disabled = false;
+        setStatus(config.statusId, err.message || String(err), true);
+      })
+      [config.fn]();
+  }
+
+  function pctText(v) {
+    return (v == null || isNaN(v)) ? '—' : (v * 100).toFixed(1) + '%';
+  }
+
+  function numText(v) {
+    return (v == null || isNaN(v)) ? '—' : (Math.round(v * 100) / 100).toString();
+  }
+
+  // ---- 1. Formula explainer ----
+  document.getElementById('btn-explain').addEventListener('click', function () {
+    runFeature({
+      buttonId: 'btn-explain', statusId: 'status-explain', resultId: 'result-explain',
+      fn: 'explainSelectedFormula',
+      onSuccess: function (r) {
+        var html = '<div class="result-card"><div class="cell-ref">' + escapeHtml(r.a1) + '</div>';
+        if (r.hasFormula) {
+          html += '<div class="meta"><code>' + escapeHtml(r.formula) + '</code></div>' +
+            '<p>' + escapeHtml(r.explanation) + '</p>';
+        } else {
+          html += '<p>' + escapeHtml(r.explanation) + '</p>';
+        }
+        html += '</div>';
+        document.getElementById('result-explain').innerHTML = html;
+      }
+    });
+  });
+
+  // ---- 2. Hardcoded cell detector ----
+  document.getElementById('btn-hardcoded').addEventListener('click', function () {
+    runFeature({
+      buttonId: 'btn-hardcoded', statusId: 'status-hardcoded', resultId: 'result-hardcoded',
+      fn: 'detectHardcodedCells',
+      onSuccess: function (r) {
+        var container = document.getElementById('result-hardcoded');
+        if (!r.flaggedCount) {
+          container.innerHTML = '<div class="result-card ok">No hardcoded values found among formula-driven cells in ' + escapeHtml(r.scannedRange) + '.</div>';
+          return;
+        }
+        var items = r.flags.map(function (f) {
+          return '<div class="flag-item"><span class="cell-ref">' + escapeHtml(f.a1) + '</span> = ' + escapeHtml(f.value) +
+            '<div class="meta">Surrounded by formulas in its ' + escapeHtml(f.direction) +
+            ' (' + f.columnFormulaPct + '% of column, ' + f.rowFormulaPct + '% of row are formulas)</div></div>';
+        }).join('');
+        container.innerHTML = '<div class="result-card warn">' + r.flaggedCount + ' hardcoded cell(s) found in ' + escapeHtml(r.scannedRange) + ':' + items + '</div>' +
+          '<button class="secondary" id="highlight-hardcoded">Highlight these cells on the sheet</button>';
+        document.getElementById('highlight-hardcoded').addEventListener('click', function () {
+          var items = r.flags.map(function (f) {
+            return { a1: f.a1, color: '#fff2b8', note: 'ModelTrace AI: hardcoded value surrounded by formulas (' + f.direction + ').' };
+          });
+          google.script.run.annotateCells(items);
+        });
+      }
+    });
+  });
+
+  // ---- 3. Formula inconsistency checker ----
+  document.getElementById('btn-inconsistency').addEventListener('click', function () {
+    runFeature({
+      buttonId: 'btn-inconsistency', statusId: 'status-inconsistency', resultId: 'result-inconsistency',
+      fn: 'checkFormulaInconsistencies',
+      onSuccess: function (r) {
+        var container = document.getElementById('result-inconsistency');
+        if (!r.flaggedCount) {
+          container.innerHTML = '<div class="result-card ok">No formula pattern breaks found in ' + escapeHtml(r.scannedRange) + '.</div>';
+          return;
+        }
+        var items = r.flags.map(function (f) {
+          return '<div class="flag-item"><span class="cell-ref">' + escapeHtml(f.a1) + '</span>' +
+            '<div class="meta">Has <code>' + escapeHtml(f.formula) + '</code>, but the rest of its ' + escapeHtml(f.directions) +
+            ' uses <code>' + escapeHtml(f.expectedPattern) + '</code></div></div>';
+        }).join('');
+        container.innerHTML = '<div class="result-card bad">' + r.flaggedCount + ' formula(s) break the pattern in ' + escapeHtml(r.scannedRange) + ':' + items + '</div>' +
+          '<button class="secondary" id="highlight-inconsistency">Highlight these cells on the sheet</button>';
+        document.getElementById('highlight-inconsistency').addEventListener('click', function () {
+          var items = r.flags.map(function (f) {
+            return { a1: f.a1, color: '#f6c9c6', note: 'ModelTrace AI: breaks the formula pattern used by the rest of its ' + f.directions + '. Expected something like ' + f.expectedPattern };
+          });
+          google.script.run.annotateCells(items);
+        });
+      }
+    });
+  });
+
+  // ---- 4. Ratio calculator ----
+  document.getElementById('btn-ratios').addEventListener('click', function () {
+    runFeature({
+      buttonId: 'btn-ratios', statusId: 'status-ratios', resultId: 'result-ratios',
+      fn: 'calculateRatios',
+      onSuccess: function (r) {
+        var html = '';
+        function ratioBlock(title, ratio, formatFn) {
+          if (!ratio.available) {
+            return '<div class="flag-item">' + title + ': <span class="meta">' + escapeHtml(ratio.reason) + '</span></div>';
+          }
+          if (ratio.name === 'CAGR') {
+            return '<div class="flag-item">' + title + ': <b>' + pctText(ratio.value) + '</b>' +
+              '<div class="meta">' + escapeHtml(ratio.fromPeriod) + ' → ' + escapeHtml(ratio.toPeriod) + ' (' + ratio.years.toFixed(1) + ' yrs)</div></div>';
+          }
+          var perPeriod = ratio.perPeriod.map(function (p) {
+            return escapeHtml(p.period) + ': ' + formatFn(p.value);
+          }).join(' &nbsp;|&nbsp; ');
+          return '<div class="flag-item">' + title + '<div class="meta">' + perPeriod + '</div></div>';
+        }
+        html += ratioBlock('Net margin', r.ratios.netMargin, pctText);
+        html += ratioBlock('Debt / Equity', r.ratios.debtToEquity, numText);
+        html += ratioBlock('Interest coverage', r.ratios.interestCoverage, numText);
+        html += ratioBlock('Receivable days', r.ratios.receivableDays, numText);
+        html += ratioBlock('Revenue CAGR', r.ratios.cagr, numText);
+
+        var matched = r.matchedLineItems.map(function (m) { return escapeHtml(m.label); }).join(', ') || 'none';
+        html = '<div class="result-card">' + html + '<div class="meta" style="margin-top:6px;">Matched rows: ' + matched + '</div></div>';
+
+        if (r.warnings.length) {
+          html += '<div class="result-card warn">' + r.warnings.map(function (w) { return '<div class="flag-item">' + escapeHtml(w) + '</div>'; }).join('') + '</div>';
+        }
+        document.getElementById('result-ratios').innerHTML = html;
+      }
+    });
+  });
+
+  // ---- 5. Unusual jump flagger ----
+  document.getElementById('btn-jumps').addEventListener('click', function () {
+    runFeature({
+      buttonId: 'btn-jumps', statusId: 'status-jumps', resultId: 'result-jumps',
+      fn: 'flagUnusualJumps',
+      onSuccess: function (r) {
+        var container = document.getElementById('result-jumps');
+        if (!r.flaggedCount) {
+          container.innerHTML = '<div class="result-card ok">No unusual period-over-period jumps found in ' + escapeHtml(r.scannedRange) + '.</div>';
+          return;
+        }
+        var items = r.jumps.map(function (j) {
+          return '<div class="flag-item">' + escapeHtml(j.fromPeriod) + ' → ' + escapeHtml(j.toPeriod) +
+            ': ' + j.fromValue + ' → ' + j.toValue +
+            '<div class="meta">' + escapeHtml(j.reason) + '<br>' + escapeHtml(j.referenceRange) + '</div></div>';
+        }).join('');
+        container.innerHTML = '<div class="result-card warn">' + r.flaggedCount + ' jump(s) flagged in ' + escapeHtml(r.scannedRange) + ':' + items + '</div>';
+      }
+    });
+  });
+
+  // ---- 6. Analyst note generator ----
+  document.getElementById('btn-note').addEventListener('click', function () {
+    runFeature({
+      buttonId: 'btn-note', statusId: 'status-note', resultId: 'result-note',
+      busyText: 'Drafting note…',
+      fn: 'generateAnalystNote',
+      onSuccess: function (r) {
+        var statements = r.statements.map(function (s) {
+          return '<div class="note-statement' + (s.verified ? '' : ' unverified') + '">' + escapeHtml(s.text) + '</div>';
+        }).join('');
+        var html = '<div class="result-card">' + statements + '</div>';
+        if (r.flaggedCount) {
+          html += '<div class="result-card bad">' + r.flaggedCount + ' statement(s) contained a number that could not be matched to a cell in the selected range and are marked unverified above.</div>';
+        }
+        html += '<div class="disclaimer">' + escapeHtml(r.disclaimer) + '</div>';
+        document.getElementById('result-note').innerHTML = html;
+      }
+    });
+  });
+</script>

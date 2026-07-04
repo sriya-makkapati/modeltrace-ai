@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+</head>
+<body>
+  <header>
+    <div class="name">ModelTrace AI</div>
+    <div class="tagline">Trace every number. Check every formula. Trust the model.</div>
+  </header>
+
+  <div id="apiKeyBanner" class="apikey-banner" style="display:none">
+    No Claude API key configured yet. In the Apps Script editor (Extensions &gt; Apps Script),
+    run <code>setApiKey('sk-ant-...')</code> once from the function picker. Formula explanation
+    and note generation need this; the hardcoded-cell and formula-inconsistency checks work
+    without it.
+  </div>
+
+  <nav>
+    <button class="nav-btn active" data-panel="explain">Explain formula</button>
+    <button class="nav-btn" data-panel="hardcoded">Hardcoded cells</button>
+    <button class="nav-btn" data-panel="inconsistency">Inconsistencies</button>
+    <button class="nav-btn" data-panel="ratios">Ratios</button>
+    <button class="nav-btn" data-panel="jumps">Unusual jumps</button>
+    <button class="nav-btn" data-panel="note">Analyst note</button>
+    <button class="nav-btn" data-panel="sources">Sources</button>
+  </nav>
+
+  <main>
+    <!-- 1. Formula explainer -->
+    <div id="panel-explain" class="panel active">
+      <h3>Explain selected formula</h3>
+      <p class="hint">Select one cell that contains a formula, then explain it in plain language. This describes mechanics only — it never judges whether the result is good or bad.</p>
+      <button class="primary" id="btn-explain">Explain selected cell</button>
+      <div class="status" id="status-explain"></div>
+      <div id="result-explain"></div>
+    </div>
+
+    <!-- 2. Hardcoded cell detector -->
+    <div id="panel-hardcoded" class="panel">
+      <h3>Detect hardcoded cells</h3>
+      <p class="hint">Select a range (or just one cell to scan the whole sheet). Flags numeric literals sitting among mostly-formula columns/rows — a common sign of a stale or manually overridden figure. No AI call; this is a direct check of formulas vs. values.</p>
+      <button class="primary" id="btn-hardcoded">Scan for hardcoded cells</button>
+      <div class="status" id="status-hardcoded"></div>
+      <div id="result-hardcoded"></div>
+    </div>
+
+    <!-- 3. Formula inconsistency checker -->
+    <div id="panel-inconsistency" class="panel">
+      <h3>Find formula inconsistencies</h3>
+      <p class="hint">Select a range (or just one cell to scan the whole sheet). Flags a formula that breaks the pattern used by the rest of its column or row — e.g. 9 cells use the same relative formula, 1 doesn't.</p>
+      <button class="primary" id="btn-inconsistency">Scan for inconsistencies</button>
+      <div class="status" id="status-inconsistency"></div>
+      <div id="result-inconsistency"></div>
+    </div>
+
+    <!-- 4. Ratio calculator -->
+    <div id="panel-ratios" class="panel">
+      <h3>Calculate &amp; sanity-check ratios</h3>
+      <p class="hint">Select a range with period headers (FY23, FY24, Q1 FY25...) in the first row and line-item labels (Revenue, Net Profit, Total Debt, Total Equity, EBIT, Interest Expense, Receivables) in the first column. Computes CAGR, net margin, debt/equity, interest coverage, and receivable days, and flags likely unit or period mismatches.</p>
+      <button class="primary" id="btn-ratios">Calculate ratios</button>
+      <div class="status" id="status-ratios"></div>
+      <div id="result-ratios"></div>
+    </div>
+
+    <!-- 5. Unusual jump flagger -->
+    <div id="panel-jumps" class="panel">
+      <h3>Flag unusual jumps</h3>
+      <p class="hint">Select one metric's values across periods: a single row or column of numbers, or a 2-row/2-column selection with period headers included. Flags period-over-period changes outside a labeled reference range (not live peer data) and any sign flips.</p>
+      <button class="primary" id="btn-jumps">Check for jumps</button>
+      <div class="status" id="status-jumps"></div>
+      <div id="result-jumps"></div>
+    </div>
+
+    <!-- 6. Analyst note generator -->
+    <div id="panel-note" class="panel">
+      <h3>Generate analyst-style note</h3>
+      <p class="hint">Select a data range (e.g. a small table with headers). Drafts a short plain-language summary. Every specific number is checked against the cell it's cited from; anything that doesn't check out is marked unverified rather than shown as fact. Never a buy/sell view.</p>
+      <button class="primary" id="btn-note">Generate note</button>
+      <div class="status" id="status-note"></div>
+      <div id="result-note"></div>
+    </div>
+
+    <!-- 7. Source verification (not yet built) -->
+    <div id="panel-sources" class="panel">
+      <h3>Source-verify against a PDF</h3>
+      <div class="coming-soon">
+        Not built yet. This step attaches page-cited source notes from an uploaded annual
+        report, quarterly result, or transcript, and needs a small backend for page-aware PDF
+        text extraction (see <code>backend/pdf-extraction</code> in the repo). It's last in the
+        build order on purpose — everything above works without it.
+      </div>
+    </div>
+  </main>
+
+  <?!= include('JavaScript'); ?>
+</body>
+</html>

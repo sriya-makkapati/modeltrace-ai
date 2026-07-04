@@ -1,0 +1,11 @@
+node_modules/
+.claude/
+.clasp.json
+.claspignore
+*.log
+.DS_Store
+.env
+.env.local
+backend/pdf-extraction/node_modules/
+backend/pdf-extraction/.env
+dist/
