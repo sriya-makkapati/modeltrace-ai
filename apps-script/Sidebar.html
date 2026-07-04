@@ -40,7 +40,7 @@
     <!-- 2. Hardcoded cell detector -->
     <div id="panel-hardcoded" class="panel">
       <h3>Detect hardcoded cells</h3>
-      <p class="hint">Select a range (or just one cell to scan the whole sheet). Flags numeric literals sitting among mostly-formula columns/rows — a common sign of a stale or manually overridden figure. No AI call; this is a direct check of formulas vs. values.</p>
+      <p class="hint">Select a range (or just one cell to scan the whole sheet). Flags numeric literals whose nearest neighbors above/below or left/right are formulas — a common sign of a stale or manually overridden figure — even if other rows or columns nearby are legitimately raw inputs. No AI call; this is a direct check of formulas vs. values.</p>
       <button class="primary" id="btn-hardcoded">Scan for hardcoded cells</button>
       <div class="status" id="status-hardcoded"></div>
       <div id="result-hardcoded"></div>
@@ -67,7 +67,7 @@
     <!-- 5. Unusual jump flagger -->
     <div id="panel-jumps" class="panel">
       <h3>Flag unusual jumps</h3>
-      <p class="hint">Select one metric's values across periods: a single row or column of numbers, or a 2-row/2-column selection with period headers included. Flags period-over-period changes outside a labeled reference range (not live peer data) and any sign flips.</p>
+      <p class="hint">Select a range (or just one cell to scan the whole sheet). Works on a single metric's row/column of values, or a whole table — period headers in the first row, one metric per row below — in which case every metric is checked. Flags period-over-period changes outside a labeled reference range (not live peer data) and any sign flips.</p>
       <button class="primary" id="btn-jumps">Check for jumps</button>
       <div class="status" id="status-jumps"></div>
       <div id="result-jumps"></div>

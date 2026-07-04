@@ -87,7 +87,7 @@
         var items = r.flags.map(function (f) {
           return '<div class="flag-item"><span class="cell-ref">' + escapeHtml(f.a1) + '</span> = ' + escapeHtml(f.value) +
             '<div class="meta">Surrounded by formulas in its ' + escapeHtml(f.direction) +
-            ' (' + f.columnFormulaPct + '% of column, ' + f.rowFormulaPct + '% of row are formulas)</div></div>';
+            ' — ' + escapeHtml(f.detail) + '</div></div>';
         }).join('');
         container.innerHTML = '<div class="result-card warn">' + r.flaggedCount + ' hardcoded cell(s) found in ' + escapeHtml(r.scannedRange) + ':' + items + '</div>' +
           '<button class="secondary" id="highlight-hardcoded">Highlight these cells on the sheet</button>';
@@ -173,16 +173,18 @@
       fn: 'flagUnusualJumps',
       onSuccess: function (r) {
         var container = document.getElementById('result-jumps');
+        var scope = r.metricsScanned + (r.metricsScanned === 1 ? ' metric' : ' metrics');
         if (!r.flaggedCount) {
-          container.innerHTML = '<div class="result-card ok">No unusual period-over-period jumps found in ' + escapeHtml(r.scannedRange) + '.</div>';
+          container.innerHTML = '<div class="result-card ok">No unusual period-over-period jumps found across ' + scope + ' in ' + escapeHtml(r.scannedRange) + '.</div>';
           return;
         }
         var items = r.jumps.map(function (j) {
-          return '<div class="flag-item">' + escapeHtml(j.fromPeriod) + ' → ' + escapeHtml(j.toPeriod) +
+          return '<div class="flag-item">' + (j.metric ? '<span class="cell-ref">' + escapeHtml(j.metric) + '</span>: ' : '') +
+            escapeHtml(j.fromPeriod) + ' → ' + escapeHtml(j.toPeriod) +
             ': ' + j.fromValue + ' → ' + j.toValue +
             '<div class="meta">' + escapeHtml(j.reason) + '<br>' + escapeHtml(j.referenceRange) + '</div></div>';
         }).join('');
-        container.innerHTML = '<div class="result-card warn">' + r.flaggedCount + ' jump(s) flagged in ' + escapeHtml(r.scannedRange) + ':' + items + '</div>';
+        container.innerHTML = '<div class="result-card warn">' + r.flaggedCount + ' jump(s) flagged across ' + scope + ' in ' + escapeHtml(r.scannedRange) + ':' + items + '</div>';
       }
     });
   });
