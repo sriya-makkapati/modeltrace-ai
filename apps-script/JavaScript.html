@@ -86,14 +86,13 @@
         }
         var items = r.flags.map(function (f) {
           return '<div class="flag-item"><span class="cell-ref">' + escapeHtml(f.a1) + '</span> = ' + escapeHtml(f.value) +
-            '<div class="meta">Surrounded by formulas in its ' + escapeHtml(f.direction) +
-            ' — ' + escapeHtml(f.detail) + '</div></div>';
+            '<div class="meta">Breaks the pattern used by the rest of its row — ' + escapeHtml(f.detail) + '</div></div>';
         }).join('');
         container.innerHTML = '<div class="result-card warn">' + r.flaggedCount + ' hardcoded cell(s) found in ' + escapeHtml(r.scannedRange) + ':' + items + '</div>' +
           '<button class="secondary" id="highlight-hardcoded">Highlight these cells on the sheet</button>';
         document.getElementById('highlight-hardcoded').addEventListener('click', function () {
           var items = r.flags.map(function (f) {
-            return { a1: f.a1, color: '#fff2b8', note: 'ModelTrace AI: hardcoded value surrounded by formulas (' + f.direction + ').' };
+            return { a1: f.a1, color: '#fff2b8', note: 'ModelTrace AI: hardcoded value — other periods in this row use a formula.' };
           });
           google.script.run.annotateCells(items);
         });

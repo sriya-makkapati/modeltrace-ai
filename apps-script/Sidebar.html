@@ -40,7 +40,7 @@
     <!-- 2. Hardcoded cell detector -->
     <div id="panel-hardcoded" class="panel">
       <h3>Detect hardcoded cells</h3>
-      <p class="hint">Select a range (or just one cell to scan the whole sheet). Flags numeric literals whose nearest neighbors above/below or left/right are formulas — a common sign of a stale or manually overridden figure — even if other rows or columns nearby are legitimately raw inputs. No AI call; this is a direct check of formulas vs. values.</p>
+      <p class="hint">Select a range (or just one cell to scan the whole sheet). Assumes one line item per row, one period per column. Flags a period whose value is typed in while the other periods in that same row use a formula — the sign of a line item hardcoded for just one period. Never flags a whole input row (e.g. Revenue, Net Income, Cash Flow pulled from a filing) just for sitting next to a calculation row above or below it — that's normal model structure, not a red flag. No AI call; this is a direct check of formulas vs. values.</p>
       <button class="primary" id="btn-hardcoded">Scan for hardcoded cells</button>
       <div class="status" id="status-hardcoded"></div>
       <div id="result-hardcoded"></div>
