@@ -1,21 +1,29 @@
 /**
- * Feature 2 (build-order item 3): flag numeric literals that sit among
- * formula-driven neighbors — the most common source of stale or manually
- * overridden figures in a model.
+ * Feature 2 (build-order item 3): flag a numeric literal in a row where the
+ * other periods use a formula — a line item that was hardcoded for just
+ * one period when every other period computes it.
  *
- * Deterministic — no AI call. Whether a cell is a literal vs. a formula is a
- * fact Apps Script already knows (getFormulas()); manufacturing an AI
- * "confidence" score for that would be exactly the false-precision failure
- * mode principle 2 warns against.
+ * Deterministic — no AI call.
  *
- * "Surrounded by formula-driven cells" is checked spatially — the nearest
- * non-blank neighbor above/below (column direction) and left/right (row
- * direction), skipping blank spacer cells. A whole-column or whole-row
- * formula-fraction threshold was tried first, but it silently misses a
- * hardcoded cell whenever other, unrelated line items sharing that column
- * are legitimately raw inputs (e.g. a receivable-days or D/E row): those
- * dilute the column's average formula fraction below any reasonable
- * threshold even though the flagged cell's immediate neighbors are formulas.
+ * Only checks the row direction (left/right neighbors — the same line item
+ * in adjacent periods), never the column direction (up/down neighbors —
+ * different line items in the same period). An earlier version checked
+ * both and produced mostly false positives on a real equity model: input
+ * rows (historical figures typed straight from a 10-K — Revenue, Net
+ * Income, Cash Flow) sit directly next to calculation rows (Gross Profit,
+ * Net Margin) as completely normal, correct model structure. Comparing a
+ * cell to the row above or below it conflates two unrelated line items and
+ * flags a legitimate raw input as "hardcoded" just because a calculation
+ * row happens to be adjacent.
+ *
+ * Within one line item's row, though, every period is expected to follow
+ * the same formula-or-input pattern — that's the only axis where
+ * consistency is actually a reasonable expectation. A period that breaks
+ * from "formula" to "typed-in number" (or vice versa) is the real signal:
+ * e.g. a Net Margin row that's `=NetIncome/Revenue` in every period except
+ * one, where someone typed `12.6%` directly. This assumes the standard
+ * layout used across ModelTrace AI's other features — one line item per
+ * row, one period per column (see RatioCalculator.gs, JumpFlagger.gs).
  */
 
 function detectHardcodedCells() {
@@ -39,30 +47,14 @@ function detectHardcodedCells() {
       if (formulas[r][c]) continue; // it's a formula cell, not a candidate
       if (!isNumericLiteral_(values[r][c])) continue;
 
-      var above = findNearestNonBlankNeighbor_(formulas, values, r, c, -1, 0, numRows, numCols);
-      var below = findNearestNonBlankNeighbor_(formulas, values, r, c, 1, 0, numRows, numCols);
       var left = findNearestNonBlankNeighbor_(formulas, values, r, c, 0, -1, numRows, numCols);
       var right = findNearestNonBlankNeighbor_(formulas, values, r, c, 0, 1, numRows, numCols);
 
-      var colSurrounded = isSurrounded_(above, below);
-      var rowSurrounded = isSurrounded_(left, right);
-
-      if (colSurrounded || rowSurrounded) {
-        var directions = [];
-        var detail = [];
-        if (colSurrounded) {
-          directions.push('column');
-          detail.push(neighborDetail_(range, above, 'above') + ', ' + neighborDetail_(range, below, 'below'));
-        }
-        if (rowSurrounded) {
-          directions.push('row');
-          detail.push(neighborDetail_(range, left, 'left') + ', ' + neighborDetail_(range, right, 'right'));
-        }
+      if (isSurrounded_(left, right)) {
         flags.push({
           a1: offsetToA1_(range, r, c),
           value: values[r][c],
-          direction: directions.join(' & '),
-          detail: detail.join('; ')
+          detail: neighborDetail_(range, left, 'left') + ', ' + neighborDetail_(range, right, 'right')
         });
       }
     }
@@ -77,9 +69,9 @@ function detectHardcodedCells() {
 }
 
 /**
- * A cell counts as "surrounded" in a direction if both neighbors exist and
- * are formulas, or if only one neighbor exists (the cell is at the edge of
- * the scanned range) and that one is a formula. If neither neighbor exists,
+ * A cell counts as "surrounded" if both row neighbors exist and are
+ * formulas, or if only one neighbor exists (the cell is at the edge of the
+ * scanned range) and that one is a formula. If neither neighbor exists,
  * there's no pattern to break.
  */
 function isSurrounded_(neighborA, neighborB) {
